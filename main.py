@@ -38,15 +38,33 @@ def make_synthetic_clean_plan(size: int = 128, rng: np.random.Generator = None) 
 
 
 class CleanFloorPlanDataset(Dataset):
-    def __init__(self, num_samples: int = 400, size: int = 128, seed: int = 42):
-        rng = np.random.default_rng(seed)
-        self.data = np.stack([make_synthetic_clean_plan(size, rng) for _ in range(num_samples)])
+    def __init__(self, num_samples: int = 400, size: int = 128, seed: int = 42, augment: bool = False):
+        self.rng = np.random.default_rng(seed)
+        self.augment = augment
+        self.data = np.stack([make_synthetic_clean_plan(size, self.rng) for _ in range(num_samples)])
 
     def __len__(self) -> int:
         return len(self.data)
 
     def __getitem__(self, idx: int) -> torch.Tensor:
-        return torch.from_numpy(self.data[idx])
+        plan = self.data[idx].copy()
+
+        if self.augment:
+            # Random horizontal flip (flip width axis: axis=2)
+            if self.rng.random() < 0.5:
+                plan = np.flip(plan, axis=2)
+
+            # Random vertical flip (flip height axis: axis=1)
+            if self.rng.random() < 0.5:
+                plan = np.flip(plan, axis=1)
+
+            # Random 90-degree rotation (0, 90, 180, or 270 degrees)
+            k = int(self.rng.integers(0, 4))
+            if k > 0:
+                plan = np.rot90(plan, k=k, axes=(1, 2))
+
+        # .copy() ensures positive strides so torch.from_numpy doesn't throw a stride error
+        return torch.from_numpy(plan.copy())
 
 
 class FloorPlanAutoencoder(nn.Module):
