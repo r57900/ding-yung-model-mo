@@ -231,8 +231,10 @@ def inspect_floorplan(
 
 if __name__ == "__main__":
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    dataset = CleanFloorPlanDataset(num_samples=300, size=128)
-    loader = DataLoader(dataset, batch_size=32, shuffle=True)
+
+# Augmented dataset (applies random flips & 90° rotations every epoch)
+aug_dataset = CleanFloorPlanDataset(num_samples=300, size=128, augment=True)
+aug_loader = DataLoader(aug_dataset, batch_size=32, shuffle=True)
 
     model = FloorPlanAutoencoder(in_channels=3)
     train_autoencoder(model, loader, epochs=12, lr=1e-3, device=device)
